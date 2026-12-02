@@ -7,6 +7,7 @@ export interface Team {
 }
 
 export interface MatchConfig {
+  leagueLogo?: HTMLImageElement | null;
   title: string;
   caption: string;
   teams: [Team, Team];

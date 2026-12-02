@@ -180,7 +180,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
   const { config, score } = s;
   const title = upper(config.title.trim());
   if (title) {
-    const size = fitFont(ctx, title, W - 160, 52);
+    const size = fitFont(ctx, title, W - (config.leagueLogo ? 250 : 160), 52);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const g = ctx.createLinearGradient(W / 2 - 300, 0, W / 2 + 300, 0);
@@ -189,7 +189,17 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
     g.addColorStop(1, "#22d3ee");
     ctx.fillStyle = g;
     ctx.font = font(size);
-    ctx.fillText(title, W / 2, 100);
+    const logo = config.leagueLogo;
+    if (logo) {
+      const left = (W - ctx.measureText(title).width - 86) / 2;
+      const scale = 64 / Math.max(logo.width, logo.height);
+      ctx.fillStyle = "#fff";
+      roundRect(ctx, left, 63, 74, 74, 12);
+      ctx.fill();
+      ctx.drawImage(logo, left + (74-logo.width*scale)/2, 100-logo.height*scale/2, logo.width*scale, logo.height*scale);
+      ctx.fillStyle = g;
+    }
+    ctx.fillText(title, W / 2 + (logo ? 43 : 0), 100);
   }
 
   // Skorboard paneli

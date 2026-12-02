@@ -18,6 +18,7 @@ import {
 import type { Ball, TeamIndex } from "./types";
 
 export interface World {
+  kickoffRemaining?: number;
   balls: Ball[];
   goalAngle: number;
   goalSpin: number;
@@ -130,7 +131,7 @@ function collideWall(b: Ball, world: World, events: PhysicsEvent[], rng: () => n
   const a = Math.atan2(dy, dx);
   const inGap = Math.abs(angDiff(a, world.goalAngle)) < GOAL_HALF;
 
-  if (inGap) {
+  if (inGap && !world.kickoffRemaining) {
     // Merkez kale açıklığında: duvar yok, kenarları direkler yönetir.
     if (d > ARENA.R) {
       // Top dış çizgiyi geçti → GOL
@@ -198,6 +199,7 @@ function collideBalls(a: Ball, b: Ball, events: PhysicsEvent[]) {
 
 /** Sabit adımlı fizik güncellemesi */
 export function stepWorld(world: World, dt: number, events: PhysicsEvent[], rng: () => number = Math.random) {
+  world.kickoffRemaining = Math.max(0, (world.kickoffRemaining ?? 0) - dt);
   world.goalAngle = (world.goalAngle + world.goalSpin * dt) % TAU;
 
   for (const b of world.balls) {
