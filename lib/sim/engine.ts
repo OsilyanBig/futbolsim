@@ -161,6 +161,8 @@ export class MatchEngine {
   }
 
   private launchBalls() {
+    this.world.kickoffRemaining = 1.5;
+    this.world.goalSpin = Math.abs(this.world.goalSpin) * (Math.random() < 0.5 ? -1 : 1);
     const [a, b] = this.world.balls;
     launch(a, -1);
     launch(b, 1);

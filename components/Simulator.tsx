@@ -7,6 +7,8 @@ import { H, W } from "@/lib/sim/constants";
 import { MatchEngine, type EngineStatus } from "@/lib/sim/engine";
 import type { MatchConfig, MatchResult, Team } from "@/lib/sim/types";
 import TeamEditor from "./TeamEditor";
+import catalog from "@/lib/catalog.json";
+import { loadImageFromUrl } from "@/lib/logo";
 import Toggle from "./Toggle";
 
 type RecState = "idle" | "recording" | "processing" | "ready";
@@ -30,6 +32,41 @@ export default function Simulator() {
 
   const [teams, setTeams] = useState<[Team, Team]>(DEFAULT_TEAMS);
   const [title, setTitle] = useState("DÖNEN KALE KUPASI · FİNAL");
+  const [leagueId, setLeagueId] = useState("");
+  const [picks, setPicks] = useState<[string, string]>(["", ""]);
+  const [leagueLogo, setLeagueLogo] = useState<HTMLImageElement | null>(null);
+  const [loadingPreset, setLoadingPreset] = useState(false);
+  const league = catalog.leagues.find(l => l.name === leagueId);
+  const clubs = league ? catalog.groups[league.group as keyof typeof catalog.groups] : [];
+
+  async function selectLeague(name: string) {
+    const next = catalog.leagues.find(l => l.name === name);
+    if (!next) return;
+    setLoadingPreset(true);
+    try {
+      const logo = await loadImageFromUrl(new URL(next.logo, location.origin).href);
+      setLeagueLogo(logo);
+      setLeagueId(name);
+      setTitle(name);
+      setPicks(["", ""]);
+      setTeams(DEFAULT_TEAMS);
+    } catch {
+      setMessage({type: "error", text: "Lig logosu yüklenemedi. Seçimi tekrar deneyin."});
+    } finally { setLoadingPreset(false); }
+  }
+
+  async function selectClub(index: 0 | 1, name: string) {
+    const club = clubs.find(t => t.name === name);
+    if (!club) return;
+    setLoadingPreset(true);
+    try {
+      const logo = await loadImageFromUrl(new URL(club.logo, location.origin).href);
+      setTeam(index)({name, color: club.color, logo});
+      setPicks(prev => index === 0 ? [name,prev[1]] : [prev[0],name]);
+    } catch {
+      setMessage({type: "error", text: "Takım logosu yüklenemedi. Seçimi tekrar deneyin."});
+    } finally { setLoadingPreset(false); }
+  }
   const [caption, setCaption] = useState("Sence kim kazanır? 👇");
   const [extraTime, setExtraTime] = useState(true);
   const [goldenGoal, setGoldenGoal] = useState(false);
@@ -47,8 +84,8 @@ export default function Simulator() {
   const [result, setResult] = useState<MatchResult | null>(null);
 
   const config: MatchConfig = useMemo(
-    () => ({ title, caption, teams, extraTime, goldenGoal, goalSpeed }),
-    [title, caption, teams, extraTime, goldenGoal, goalSpeed],
+    () => ({ title, leagueLogo, caption, teams, extraTime, goldenGoal, goalSpeed }),
+    [title, leagueLogo, caption, teams, extraTime, goldenGoal, goalSpeed],
   );
 
   // En güncel değerlere callback'lerden erişmek için
@@ -214,6 +251,20 @@ export default function Simulator() {
         </header>
 
         <div className="grid gap-4">
+          <fieldset disabled={running || loadingPreset} className="grid gap-3 rounded-2xl border border-white/10 p-4">
+            <label>Lig veya turnuva
+              <select className="block w-full rounded-lg bg-slate-900 p-2" value={leagueId} onChange={e => selectLeague(e.target.value)}>
+                <option disabled value="">Lig seçin</option>
+                {catalog.leagues.map(l => <option key={l.name}>{l.name}</option>)}
+              </select>
+            </label>
+            {league && ([0,1] as const).map(i => <label key={i}>Takım {i+1}
+              <select className="block w-full rounded-lg bg-slate-900 p-2" value={picks[i]} onChange={e => selectClub(i,e.target.value)}>
+                <option disabled value="">Takım seçin</option>
+                {clubs.map(t => <option key={t.name} disabled={t.name === picks[1-i]}>{t.name}</option>)}
+              </select>
+            </label>)}
+          </fieldset>
           <TeamEditor index={0} team={teams[0]} onChange={setTeam(0)} disabled={running} />
           <TeamEditor index={1} team={teams[1]} onChange={setTeam(1)} disabled={running} />
         </div>
@@ -286,6 +337,7 @@ export default function Simulator() {
           <button
             type="button"
             onClick={handleStart}
+            disabled={loadingPreset || (!!league && picks.some(p => !p))}
             className="rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-4 text-lg font-black text-white shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98]"
           >
             {running ? "↻ Yeniden Başlat" : "▶ Başlat"}
