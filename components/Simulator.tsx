@@ -9,11 +9,15 @@ import type { MatchConfig, MatchResult, Team } from "@/lib/sim/types";
 import TeamEditor from "./TeamEditor";
 import catalog from "@/lib/catalog.json";
 import { loadImageFromUrl } from "@/lib/logo";
+import { createMatchShort, type GoalMoment } from "@/lib/recorder/matchShort";
 import Toggle from "./Toggle";
 
 type RecState = "idle" | "recording" | "processing" | "ready";
 
 interface VideoFile {
+  goals: GoalMoment[];
+  kickoff: number;
+  duration: number;
   blob: Blob;
   url: string;
   name: string;
@@ -29,6 +33,10 @@ export default function Simulator() {
   const engineRef = useRef<MatchEngine | null>(null);
   const soundRef = useRef<SoundEngine | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);
+
+  const moments = useRef({ goals: [] as GoalMoment[], kickoff: 0, total: 0 });
+  const exporting = useRef(false);
+  const [exportBusy, setExportBusy] = useState(false);
 
   const [teams, setTeams] = useState<[Team, Team]>(DEFAULT_TEAMS);
   const [title, setTitle] = useState("DÖNEN KALE KUPASI · FİNAL");
@@ -103,6 +111,8 @@ export default function Simulator() {
       const rec = recorderRef.current;
       if (!rec || !rec.isRecording) return null;
       setRecState("processing");
+      const duration = (performance.now() - rec.startedAt) / 1000;
+      const { goals, kickoff } = moments.current;
       const blob = await rec.stop();
       if (!blob || blob.size === 0) {
         setRecState("idle");
@@ -110,7 +120,7 @@ export default function Simulator() {
         return null;
       }
       if (latest.current.video) URL.revokeObjectURL(latest.current.video.url);
-      const file: VideoFile = { blob, url: URL.createObjectURL(blob), name: fileName(rec.extension, score) };
+      const file: VideoFile = { goals: [...goals], kickoff, duration, blob, url: URL.createObjectURL(blob), name: fileName(rec.extension, score) };
       setVideo(file);
       setRecState("ready");
       setMessage({ type: "success", text: `Video hazır (${(blob.size / 1024 / 1024).toFixed(1)} MB).` });
@@ -128,7 +138,19 @@ export default function Simulator() {
     soundRef.current = new SoundEngine();
     recorderRef.current = new VideoRecorder();
     const engine = new MatchEngine(canvas, soundRef.current, latest.current.config, {
-      onStatus: setStatus,
+      onStatus: (next) => {
+        setStatus(next);
+        const rec = recorderRef.current;
+        if (!rec?.isRecording) return;
+        const time = (performance.now() - rec.startedAt) / 1000;
+        const m = moments.current;
+        if (!m.kickoff && next.phase === "first") m.kickoff = time;
+        const total = next.score[0] + next.score[1];
+        if (total > m.total) {
+          m.goals.push({ time, margin: Math.abs(next.score[0] - next.score[1]) });
+          m.total = total;
+        }
+      },
       onFinished: (r) => {
         setResult(r);
         // Son kareler de kayda girsin
@@ -195,6 +217,7 @@ export default function Simulator() {
         setMessage({ type: "error", text: support?.reason ?? "Bu tarayıcı video kaydını desteklemiyor; simülasyon kayıtsız oynatılıyor." });
       }
     }
+    moments.current = { goals: [], kickoff: 0, total: 0 };
     engine.start();
   }
 
@@ -225,6 +248,22 @@ export default function Simulator() {
         ? "Önce “Başlat” ile maçı başlatın; kayıt otomatik başlar."
         : "“Başlatınca kaydet” seçeneğini açıp maçı başlatın.",
     });
+  }
+
+  async function downloadShort() {
+    if (!video || exporting.current) return;
+    exporting.current = true;
+    setExportBusy(true);
+    try {
+      const clip = await createMatchShort(video.blob, video.goals, video.kickoff, video.duration);
+      downloadBlob(clip.blob, video.name.replace(/\.[^.]+$/, "") + "-shorts." + clip.extension);
+      setMessage({ type: "success", text: "Shorts indirildi." });
+    } catch (error) {
+      setMessage({ type: "error", text: "Shorts oluşturulamadı: " + (error as Error).message });
+    } finally {
+      exporting.current = false;
+      setExportBusy(false);
+    }
   }
 
   const setTeam = (i: 0 | 1) => (t: Team) => setTeams((prev) => (i === 0 ? [t, prev[1]] : [prev[0], t]));
@@ -395,6 +434,10 @@ export default function Simulator() {
         {video && (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-300">Son kayıt</p>
+            <button type="button" onClick={downloadShort} disabled={exportBusy}
+              className="mb-3 w-full rounded-xl bg-cyan-400 p-3 font-bold text-slate-950 disabled:opacity-60">
+              {exportBusy ? "Shorts hazırlanıyor · sekmeyi önde tutun" : "Kritik pozisyonla Shorts indir"}
+            </button>
             <video src={video.url} controls playsInline className="mx-auto max-h-80 rounded-xl" />
             <p className="mt-2 truncate text-xs text-slate-400">{video.name}</p>
           </div>
