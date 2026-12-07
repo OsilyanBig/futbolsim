@@ -281,7 +281,7 @@ export class MatchEngine {
   }
 
   private updatePlay(dt: number) {
-    this.clock += dt * MINUTES_PER_SEC;
+    this.clock += dt * (this.config.regulationSeconds ? FULL_MIN / this.config.regulationSeconds : MINUTES_PER_SEC);
 
     // Sabit adımlı fizik
     this.acc += dt;

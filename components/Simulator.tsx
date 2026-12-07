@@ -248,6 +248,7 @@ export default function Simulator() {
           <p className="mt-2 text-sm text-slate-400">
             45 saniyelik maç · her saniye 2 dakika · 9:16 ({W}×{H}) video çıktısı
           </p>
+          <a className="mt-3 inline-block rounded-lg border border-cyan-400/40 px-3 py-2 text-sm font-bold text-cyan-300" href="/turnuva">Turnuva stüdyosu →</a>
         </header>
 
         <div className="grid gap-4">

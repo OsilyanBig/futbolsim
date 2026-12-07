@@ -7,6 +7,7 @@ export interface Team {
 }
 
 export interface MatchConfig {
+  regulationSeconds?: number;
   leagueLogo?: HTMLImageElement | null;
   title: string;
   caption: string;

@@ -21,6 +21,12 @@ export class SoundEngine {
     return this.ctx !== null;
   }
 
+  dispose() {
+    this.recDest?.stream.getTracks().forEach(track => track.stop());
+    if (this.ctx) void this.ctx.close();
+    this.ctx = null;
+  }
+
   /** Kullanıcı etkileşimi içinde çağrılmalı (autoplay politikası) */
   async init(): Promise<void> {
     if (typeof window === "undefined") return;
