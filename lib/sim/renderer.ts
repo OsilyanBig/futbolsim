@@ -1,5 +1,6 @@
 import { ARENA, FONT, GOAL_DEPTH, GOAL_HALF, H, POST_R, RIM_WIDTH, W } from "./constants";
 import type { Ball, MatchConfig, Overlay, Particle, Phase, Team } from "./types";
+import { getTheme } from "./themes";
 
 export interface RenderState {
   config: MatchConfig;
@@ -141,9 +142,10 @@ function withAlpha(hex: string, a: number) {
 // ---------------------------------------------------------------------------
 
 function drawBackground(ctx: CanvasRenderingContext2D, s: RenderState) {
+  const theme = getTheme(s.config.themeId);
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#07060f");
-  bg.addColorStop(0.5, "#0d0b22");
+  bg.addColorStop(0, theme.back);
+  bg.addColorStop(0.5, theme.edge);
   bg.addColorStop(1, "#05040b");
   ctx.fillStyle = bg;
   ctx.fillRect(-60, -60, W + 120, H + 120);
@@ -184,7 +186,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const g = ctx.createLinearGradient(W / 2 - 300, 0, W / 2 + 300, 0);
-    g.addColorStop(0, "#facc15");
+    g.addColorStop(0, getTheme(config.themeId).light);
     g.addColorStop(0.5, "#ffffff");
     g.addColorStop(1, "#22d3ee");
     ctx.fillStyle = g;
@@ -210,7 +212,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
   ctx.save();
   roundRect(ctx, px, py, pw, ph, 44);
   const pg = ctx.createLinearGradient(0, py, 0, py + ph);
-  pg.addColorStop(0, "rgba(255,255,255,0.10)");
+  pg.addColorStop(0, withAlpha(getTheme(config.themeId).light, 0.15));
   pg.addColorStop(1, "rgba(255,255,255,0.03)");
   ctx.fillStyle = pg;
   ctx.fill();
@@ -250,7 +252,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
     ctx.save();
     ctx.translate(W / 2 + (i === 0 ? -85 : 85), 315);
     ctx.scale(1 + pulse * 0.35, 1 + pulse * 0.35);
-    ctx.font = font(150);
+    ctx.font = config.themeId === "retro" ? "bold 150px monospace" : font(150);
     ctx.fillStyle = pulse > 0.05 ? config.teams[i].color : "#ffffff";
     ctx.shadowColor = config.teams[i].color;
     ctx.shadowBlur = 30 * pulse;
@@ -280,12 +282,13 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: RenderState) {
 }
 
 function drawArena(ctx: CanvasRenderingContext2D, s: RenderState) {
+  const theme = getTheme(s.config.themeId);
   const { cx, cy, R } = ARENA;
 
   // Dış parlama
   const glow = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.35);
-  glow.addColorStop(0, "rgba(34,211,238,0.18)");
-  glow.addColorStop(1, "rgba(34,211,238,0)");
+  glow.addColorStop(0, withAlpha(theme.light, 0.23));
+  glow.addColorStop(1, withAlpha(theme.light, 0));
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(cx, cy, R * 1.35, 0, Math.PI * 2);
@@ -297,13 +300,29 @@ function drawArena(ctx: CanvasRenderingContext2D, s: RenderState) {
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.clip();
   const grass = ctx.createRadialGradient(cx, cy - R * 0.3, R * 0.1, cx, cy, R);
-  grass.addColorStop(0, "#15803d");
-  grass.addColorStop(1, "#064e2b");
+  grass.addColorStop(0, theme.field);
+  grass.addColorStop(1, theme.edge);
   ctx.fillStyle = grass;
   ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
   ctx.fillStyle = "rgba(255,255,255,0.045)";
   const stripe = 70;
-  for (let x = cx - R; x < cx + R; x += stripe * 2) ctx.fillRect(x, cy - R, stripe, R * 2);
+  if (theme.pattern === "stars") {
+    for (let i = 0; i < 100; i++) ctx.fillRect(cx-R+(i*421)%858, cy-R+(i*i*37)%858, 3+i%4, 3+i%4);
+  } else if (theme.pattern === "spot") {
+    for (const side of [-1,1]) {
+      ctx.beginPath(); ctx.moveTo(cx+side*R,cy-R); ctx.lineTo(cx+side*R/3,cy+R);
+      ctx.lineTo(cx-side*R/3,cy+R);ctx.fill();
+    }
+  } else {
+    ctx.save();
+    ctx.translate(cx,cy);
+    if (theme.pattern === "prism") ctx.rotate(Math.PI/4);
+    for (let x = -R*2; x < R*2; x += stripe*2) {
+      ctx.fillRect(x,-R*2,theme.pattern==="grass"?stripe:4,R*4);
+      if(theme.pattern!=="grass") ctx.fillRect(-R*2,x,R*4,4);
+    }
+    ctx.restore();
+  }
   // Saha çizgileri
   ctx.strokeStyle = "rgba(255,255,255,0.28)";
   ctx.lineWidth = 5;
@@ -332,9 +351,9 @@ function drawArena(ctx: CanvasRenderingContext2D, s: RenderState) {
   const ga = s.goalAngle;
   ctx.save();
   ctx.lineCap = "round";
-  ctx.shadowColor = "#22d3ee";
+  ctx.shadowColor = theme.light;
   ctx.shadowBlur = 30;
-  ctx.strokeStyle = "#e0f7ff";
+  ctx.strokeStyle = theme.light;
   ctx.lineWidth = RIM_WIDTH;
   ctx.beginPath();
   ctx.arc(cx, cy, R + RIM_WIDTH / 2, ga + GOAL_HALF, ga - GOAL_HALF + Math.PI * 2);
@@ -386,7 +405,7 @@ function drawGoal(ctx: CanvasRenderingContext2D, s: RenderState) {
   ctx.lineWidth = 9;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#ffffff";
-  ctx.shadowColor = "rgba(255,255,255,0.8)";
+  ctx.shadowColor = getTheme(s.config.themeId).light;
   ctx.shadowBlur = 14;
   ctx.beginPath();
   ctx.moveTo(...p(a0, R));
@@ -421,7 +440,7 @@ function drawBalls(ctx: CanvasRenderingContext2D, s: RenderState) {
       const k = (i + 1) / (b.trail.length + 1);
       ctx.beginPath();
       ctx.arc(p.x, p.y, b.r * (0.35 + 0.55 * k), 0, Math.PI * 2);
-      ctx.fillStyle = withAlpha(team.color, 0.18 * k * b.alpha);
+      ctx.fillStyle = withAlpha(s.config.themeId && s.config.themeId !== "classic" ? getTheme(s.config.themeId).light : team.color, 0.18 * k * b.alpha);
       ctx.fill();
     }
   }
@@ -447,7 +466,7 @@ function drawParticles(ctx: CanvasRenderingContext2D, s: RenderState) {
     } else if (p.kind === "confetti") {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = s.config.themeId && s.config.themeId !== "classic" ? getTheme(s.config.themeId).light : p.color;
       ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
     } else {
       ctx.strokeStyle = p.color;

@@ -106,7 +106,7 @@ export class MatchEngine {
     const loop = (ts: number) => {
       const dt = Math.min(0.05, Math.max(0, (ts - this.last) / 1000));
       this.last = ts;
-      this.update(dt);
+      for (let i = 0; i < (this.config.simulationSpeed ?? 1) && this.phase !== "finished"; i++) this.update(dt);
       this.draw();
       this.emitStatus();
       if (this.phase === "finished") {

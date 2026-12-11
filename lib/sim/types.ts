@@ -7,6 +7,8 @@ export interface Team {
 }
 
 export interface MatchConfig {
+  themeId?: string;
+  simulationSpeed?: 1 | 5;
   regulationSeconds?: number;
   leagueLogo?: HTMLImageElement | null;
   title: string;
