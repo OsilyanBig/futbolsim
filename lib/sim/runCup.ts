@@ -3,10 +3,13 @@ import { MatchEngine, type EngineStatus } from "./engine";
 import { H, W } from "./constants";
 import { drawBroadcast, roundOf, rounds, shootout, type Fixture } from "./cup";
 import type { MatchResult, Team } from "./types";
+import { drawWatermark, loadWatermark } from "./watermark";
 
 export async function runCup(canvas: HTMLCanvasElement, sound: SoundEngine, name: string,
   teams: Team[], signal: AbortSignal, announce: (message: string) => void, beginRecording: () => void) {
   const ctx = canvas.getContext("2d")!;
+  const watermark = await loadWatermark();
+  signal.throwIfAborted();
   const pitch = document.createElement("canvas");
   pitch.width = W; pitch.height = H;
   const matches: Fixture[] = [];
@@ -17,6 +20,7 @@ export async function runCup(canvas: HTMLCanvasElement, sound: SoundEngine, name
   let status: EngineStatus | undefined, engine: MatchEngine | undefined, index = 0;
   function draw(now: number) {
     drawBroadcast(ctx, name, matches, index, scene, pitch, status, (now - start) / 1000);
+    drawWatermark(ctx, watermark);
   }
   function playUntil(done: (seconds: number) => boolean) {
     return new Promise<void>((resolve, reject) => {

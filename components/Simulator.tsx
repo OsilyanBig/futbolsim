@@ -10,6 +10,7 @@ import TeamEditor from "./TeamEditor";
 import catalog from "@/lib/catalog.json";
 import { loadImageFromUrl } from "@/lib/logo";
 import Toggle from "./Toggle";
+import { drawWatermark, loadWatermark } from "@/lib/sim/watermark";
 
 type RecState = "idle" | "recording" | "processing" | "ready";
 
@@ -26,6 +27,7 @@ const DEFAULT_TEAMS: [Team, Team] = [
 
 export default function Simulator() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const watermark = useRef<HTMLImageElement | null>(null);
   const engineRef = useRef<MatchEngine | null>(null);
   const soundRef = useRef<SoundEngine | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);
@@ -128,6 +130,7 @@ export default function Simulator() {
     soundRef.current = new SoundEngine();
     recorderRef.current = new VideoRecorder();
     const engine = new MatchEngine(canvas, soundRef.current, latest.current.config, {
+      afterDraw(ctx) { if (watermark.current) drawWatermark(ctx, watermark.current); },
       onStatus: setStatus,
       onFinished: (r) => {
         setResult(r);
@@ -171,7 +174,14 @@ export default function Simulator() {
     setMessage(null);
     setResult(null);
 
-    await sound.init();
+    try {
+      await sound.init();
+      watermark.current = await loadWatermark();
+      engine.setConfig(latest.current.config);
+    } catch (error) {
+      setMessage({ type: "error", text: (error as Error).message });
+      return;
+    }
     sound.setMuted(muted);
 
     // Önceki kayıt varsa iptal et

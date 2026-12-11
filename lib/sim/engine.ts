@@ -29,6 +29,7 @@ export interface EngineStatus {
 }
 
 export interface EngineCallbacks {
+  afterDraw?: (ctx: CanvasRenderingContext2D) => void;
   onStatus?: (s: EngineStatus) => void;
   onFinished?: (r: MatchResult) => void;
 }
@@ -493,6 +494,7 @@ export class MatchEngine {
       time: this.time,
     };
     render(this.ctx, s);
+    this.cb.afterDraw?.(this.ctx);
   }
 
   private emitStatus(force = false) {
