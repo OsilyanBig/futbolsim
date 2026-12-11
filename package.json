@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test:http": "node tests/http-smoke.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -21,10 +23,13 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.7",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.29",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0"
   },

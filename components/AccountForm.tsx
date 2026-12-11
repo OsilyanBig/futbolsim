@@ -12,7 +12,12 @@ export default function AccountForm({mode}:{mode:keyof typeof titles}) {
    const callback=location.origin+"/auth/callback";
    const ref=new URLSearchParams(location.search).get("ref")?.slice(0,63);
    if(form.get("provider")==="google"){
-    const {error}=await auth.signInWithOAuth({provider:"google",options:{redirectTo:callback}});if(error) throw error;return;
+    const options={redirectTo:ref?callback+"?ref="+encodeURIComponent(ref):callback};
+    const user=(await auth.getUser()).data.user;
+    const {error}=user?.is_anonymous
+      ?await auth.linkIdentity({provider:"google",options})
+      :await auth.signInWithOAuth({provider:"google",options});
+    if(error) throw error;return;
    }
    if(mode==="login"){const {error}=await auth.signInWithPassword({email,password});if(error)throw error;location.assign("/dashboard");}
    if(mode==="register"){

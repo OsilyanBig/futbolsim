@@ -1,4 +1,6 @@
-# Dönen Kale · Futbol Simülasyonu (YouTube Shorts)
+# Futbolsim · İçerik üretim stüdyosu
+
+SaaS geliştirme dalı maç, turnuva, hesap ve mağaza ekranlarını birleştirir. Kurulum, Supabase Auth, ilk yönetici ve yayın adımları için [önizleme kılavuzunu](docs/preview.md) kullan. Aşağıdaki bölüm stüdyonun maç motorunu anlatır.
 
 Tarayıcıda çalışan, 9:16 (1080×1920) dikey formatta dönen kale futbol simülasyonu.
 İki takım topu dairesel arenada sekerek dönen kaleye girmeye çalışır; maç kaydedilip video olarak indirilir.
