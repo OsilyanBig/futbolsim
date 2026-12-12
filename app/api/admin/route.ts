@@ -28,7 +28,7 @@ export async function POST(req:Request){
     case "setting":{
       let value:string|number|boolean=v.value;
       if(numericSettings.some(key=>key===v.key)){
-        if(!/^\d{1,7}$/.test(v.value))return NextResponse.json({error:"Negatif olmayan bir tam sayı gir."},{status:400});
+        if(!/^\d{1,6}$/.test(v.value)||Number(v.value)>100000)return NextResponse.json({error:"0 ile 100.000 arasında bir tam sayı gir."},{status:400});
         value=Number(v.value);
       }else if(v.key!=="announcement"){
         if(!["true","false"].includes(v.value)||v.key==="payments_enabled"&&v.value==="true")return NextResponse.json({error:"Ayar değeri geçersiz veya canlı ödeme kapalı."},{status:400});

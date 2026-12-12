@@ -63,7 +63,7 @@ export default async function Admin({db,query,products}:{db:SupabaseClient;query
     }).map(([key,label])=>{
       const value=settings[key as keyof typeof settings];
       return <article className="card" key={key}><h3>{label}</h3><ActionForm action="setting" admin params={{key}} label="Ayarı kaydet">
-        <label>{label}{numericSettings.some(k=>k===key)?<input required name="value" type="number" min={0} max={1000000} defaultValue={String(value)}/>:key==="announcement"?<textarea name="value" maxLength={1000} defaultValue={String(value)}/>:<select name="value" defaultValue={String(value)}><option value="true">Açık</option><option value="false">Kapalı</option></select>}</label><Why/></ActionForm></article>
+        <label>{label}{numericSettings.some(k=>k===key)?<input required name="value" type="number" min={0} max={100000} defaultValue={String(value)}/>:key==="announcement"?<textarea name="value" maxLength={1000} defaultValue={String(value)}/>:<select name="value" defaultValue={String(value)}><option value="true">Açık</option><option value="false">Kapalı</option></select>}</label><Why/></ActionForm></article>
     })}<article className="card"><h3>Ödeme sistemi</h3><p>Shopier doğrulaması ve canlı entegrasyon tamamlanana kadar ödemeler kapalı.</p></article></div>}
   </>;
 }
