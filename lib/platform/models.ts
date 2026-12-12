@@ -16,8 +16,3 @@ export const leagueName=(id:string)=>organizations.find(x=>x.id===id)?.name??id;
 export const themeName=(id:string)=>themes[id]?.name??id;
 export const planName=(id:string)=>({free:"Free",plus:"Plus",pro:"Pro"}[id]??id);
 export const statusName=(id:string)=>({started:"Başladı",finished:"Tamamlandı",completed:"Tamamlandı",failed:"Başarısız",cancelled:"İptal edildi",canceled:"İptal edildi",refunded:"İade edildi",granted:"Tanımlandı",paid:"Ödendi",pending:"Bekliyor"}[id]??id);
-export const planBenefits:Record<string,string[]>={
-  free:["Haftalık 30 kredi ve 4 indirme","Süper Lig ve Classic Arena","SKORTAHMİN filigranı"],
-  plus:["Haftalık 300 kredi ve 14 indirme","Süper Lig ve üç UEFA kupası","Plus saha temaları ve filigransız video"],
-  pro:["Sınırsız simülasyon ve indirme","Tüm ligler ve millî takımlar","Tüm sahalar ve filigransız video"]
-};

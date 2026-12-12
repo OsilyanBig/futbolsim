@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({request});
-  if (!request.cookies.getAll().some(c => c.name.startsWith("sb-"))) return response;
+  if (!request.cookies.getAll().some(c => c.name.startsWith("sb-"))) {
+    if (request.nextUrl.pathname === "/admin") return NextResponse.redirect(new URL("/login", request.url));
+    return response;
+  }
   const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
       getAll: () => request.cookies.getAll(),

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SoundEngine } from "@/lib/audio/soundEngine";
@@ -9,7 +10,7 @@ import type { MatchConfig, MatchResult, Team } from "@/lib/sim/types";
 import TeamEditor from "./TeamEditor";
 import { organizations } from "@/lib/catalogIds";
 import { themes } from "@/lib/sim/themes";
-import { useAccess, studio, startSession, finishSession, exportSession, StudioError, type Session } from "@/lib/sim/studioClient";
+import { useAccess, studio, useStartSession, finishSession, exportSession, StudioError, type Session } from "@/lib/sim/studioClient";
 import StudioNotice from "./StudioNotice";
 import { loadImageFromUrl } from "@/lib/logo";
 import Toggle from "./Toggle";
@@ -44,6 +45,7 @@ export default function Simulator() {
   const [leagueLogo, setLeagueLogo] = useState<HTMLImageElement | null>(null);
   const [loadingPreset, setLoadingPreset] = useState(false);
   const {access,error:accessError,setAccess}=useAccess();
+  const startSession=useStartSession();
   const [themeId,setThemeId]=useState("classic");
   const [notice,setNotice]=useState(0);
   const [starting,setStarting]=useState(false);
@@ -92,7 +94,8 @@ export default function Simulator() {
     } else {
       const theme=params.get("theme");
       if(theme && access.themes.includes(theme))setThemeId(theme);
-      void selectLeague("super-lig");
+      const requested=params.get("league");
+      void selectLeague(requested && access.leagues.includes(requested)?requested:"super-lig");
     }
   // Apply route presets once when account rights arrive.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -190,7 +193,11 @@ export default function Simulator() {
     engineRef.current = engine;
     return () => {
       engine.destroy();
+      const id=session.current?.sessionId;
+      if(id)void studio({action:"cancel",sessionId:id}).catch(()=>{});
+      session.current=null;
       void recorderRef.current?.stop();
+      soundRef.current?.dispose();
     };
   }, [finalizeRecording,exportVideo]);
 
@@ -296,7 +303,7 @@ export default function Simulator() {
         : "Videoyu İndir (9:16)";
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:items-start lg:gap-10 lg:py-10">
+    <main className="studio-match mx-auto flex min-h-screen max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:items-start lg:gap-10 lg:py-10">
       {/* Kontrol paneli */}
       <section className="order-2 w-full space-y-5 lg:order-1 lg:sticky lg:top-8 lg:max-w-md">
         <header>
@@ -307,7 +314,7 @@ export default function Simulator() {
           <p className="mt-2 text-sm text-slate-400">
             45 saniyelik maç · her saniye 2 dakika · 9:16 ({W}×{H}) video çıktısı
           </p>
-          <a className="mt-3 inline-block rounded-lg border border-cyan-400/40 px-3 py-2 text-sm font-bold text-cyan-300" href="/turnuva">Turnuva stüdyosu →</a>
+          <Link className="mt-3 inline-block rounded-lg border border-cyan-400/40 px-3 py-2 text-sm font-bold text-cyan-300" href="/turnuva">Turnuva stüdyosu →</Link>
         </header>
 
         <div className="grid gap-4">
@@ -326,7 +333,7 @@ export default function Simulator() {
             </label>)}
           </fieldset>
           <label>Saha teması<select value={themeId} disabled={running} className="block w-full rounded-lg bg-slate-900 p-2" onChange={e=>setThemeId(e.target.value)}>{Object.entries(themes).map(([id,t])=><option key={id} value={id} disabled={!access?.themes.includes(id)}>{access?.themes.includes(id)?"":"Kilitli · "}{t.name}</option>)}</select></label>
-          <a href="/store" className="text-sm underline">Lig ve tema paketlerini incele</a>
+          <Link href="/store" className="text-sm underline">Lig ve tema paketlerini incele</Link>
           {access?.isAdmin && <><TeamEditor index={0} team={teams[0]} onChange={setTeam(0)} disabled={running} />
           <TeamEditor index={1} team={teams[1]} onChange={setTeam(1)} disabled={running} /></>}
         </div>
@@ -402,7 +409,7 @@ export default function Simulator() {
             disabled={!league || !access || running || loadingPreset || picks.some(p => !p)}
             className="rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-4 text-lg font-black text-white shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98]"
           >
-            {starting?"Hazırlanıyor…":running?"Maç sürüyor":access?.unlimited?"Sınırsız simülasyon":access?.guest?"Ücretsiz maç başlat":"Simülasyonu başlat · 1 kredi"}
+            {starting?"Hazırlanıyor…":running?"Maç sürüyor":access?.unlimited?"Sınırsız simülasyon":access?.guest?"Ücretsiz maç başlat":`Simülasyonu başlat · ${access?.matchCost??1} kredi`}
           </button>
           <button
             type="button"

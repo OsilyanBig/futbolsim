@@ -3,10 +3,12 @@ import { LockKeyhole } from "lucide-react";
 import ArenaSample from "./ArenaSample";
 import { Purchase } from "./Actions";
 import { themes } from "@/lib/sim/themes";
-import { leagueName,money,planBenefits, type Product,type Account } from "@/lib/platform/models";
+import { leagueName,money, type Product,type Account } from "@/lib/platform/models";
 
 const categories=[["credits","Krediler"],["league","Lig paketleri"],["video","Video hakları"],["plan","Üyelikler"],["theme","Temalar"]];
-export default function Catalogue({section,products,account,category}:{section:string;products:Product[];account:Account|null;category:string}){
+import {benefits,type SitePolicy} from "@/lib/platform/policy";
+export default function Catalogue({section,products,account,category,settings}:{settings:SitePolicy;section:string;products:Product[];account:Account|null;category:string}){
+  const planBenefits=benefits(settings);
   const kind=section==="pricing"?"plan":section==="themes"?"theme":categories.some(([k])=>k===category)?category:"credits";
   const filtered=products.filter(item=>item.kind===kind).sort((a,b)=>a.price_kurus-b.price_kurus||a.name.localeCompare(b.name,"tr"));
   return <>
@@ -29,6 +31,6 @@ export default function Catalogue({section,products,account,category}:{section:s
         {included?<Link className="button" href={p.kind==="theme"?"/simulate?theme="+id:p.kind==="league"?"/simulate?league="+id:"/dashboard"}>{p.kind==="plan"?"Panelime git":"Stüdyoda aç"}</Link>
           :p.id==="free"?<Link className="button primary" href="/register">Ücretsiz başla</Link>:<>{(p.kind==="league"||p.kind==="theme")&&<span className="muted flex items-center gap-2"><LockKeyhole size={14}/> Kilitli</span>}<Purchase name={p.name} productId={p.id}/></>}
       </article>})}</div>
-    {!filtered.length&&<p className="empty">Bu kategoride gösterilecek ürün bulunmuyor.</p>}
+    {kind==="plan"&&<p className="notice">Free ve Plus maçları {settings.match_cost} kredi, turnuvaları {settings.tournament_cost} kredi kullanır.</p>}{!filtered.length&&<p className="empty">Bu kategoride gösterilecek ürün bulunmuyor.</p>}
   </>;
 }

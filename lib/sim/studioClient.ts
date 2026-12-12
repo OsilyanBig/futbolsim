@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 export interface Access {
+  matchCost?:number; tournamentCost?:number;
   guest:boolean; isAdmin:boolean; unlimited:boolean; remainingDownloads:number|null; leagues:string[]; themes:string[];
 }
 export interface Session {sessionId:string;watermark:boolean}
@@ -16,11 +17,24 @@ export async function studio<T>(payload?:Record<string,unknown>,query=""):Promis
 }
 export function useAccess() {
   const [access,setAccess]=useState<Access|null>(null),[error,setError]=useState("");
-  useEffect(()=>{let live=true; studio<Access>().then(a=>{if(live)setAccess(a);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[]);
+  useEffect(()=>{
+    let live=true;
+    function refresh(){studio<Access>().then(a=>{if(live){setAccess(a);setError("");}}).catch(e=>{if(live)setError(e.message);});}
+    refresh();
+    window.addEventListener("focus",refresh);
+    return()=>{live=false;window.removeEventListener("focus",refresh);};
+  },[]);
   return {access,error,setAccess};
 }
-export function startSession(kind:"match"|"tournament",leagueId:string,teamIds:string[],themeId:string) {
-  return studio<Session>({action:"start",kind,leagueId,teamIds,themeId,requestId:crypto.randomUUID()});
+export function useStartSession() {
+  const pending=useRef<{key:string;id:string}|null>(null);
+  return async (kind:"match"|"tournament",leagueId:string,teamIds:string[],themeId:string)=>{
+    const key=JSON.stringify([kind,leagueId,teamIds,themeId]);
+    if(pending.current?.key!==key)pending.current={key,id:crypto.randomUUID()};
+    const ticket=await studio<Session>({action:"start",kind,leagueId,teamIds,themeId,requestId:pending.current.id});
+    pending.current=null;
+    return ticket;
+  };
 }
 export async function exportSession(sessionId:string) {
   return studio<{remainingDownloads:number|null}>({action:"export",sessionId,requestId:sessionId});

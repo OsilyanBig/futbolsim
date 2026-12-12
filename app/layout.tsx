@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./platform.css";
 import { Footer, Shell } from "@/components/platform/Shell";
+import { Announcement } from "@/components/platform/Maintenance";
 
 export const metadata: Metadata = {
   title: { default: "Futbolsim · Futbol video stüdyosu", template: "%s · Futbolsim" },
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="tr" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{__html:"try{document.documentElement.dataset.appearance=localStorage.getItem('fs-appearance')||'system'}catch{}"}}/></head>
-      <body className="min-h-screen antialiased"><Shell/><div id="content">{children}</div><Footer/></body>
+      <body className="min-h-screen antialiased"><Shell/><Announcement/><div id="content">{children}</div><Footer/></body>
     </html>
   );
 }

@@ -8,5 +8,5 @@ export async function viewer() {
   const {data,error}=await db.rpc("fs_account");
   return {db,user,account:error?null:data as Account|null};
 }
-export function fromSite(request:Request){const origin=request.headers.get("origin");return !!origin&&origin===new URL(request.url).origin}
+export {sameOrigin as fromSite} from "@/lib/sameOrigin";
 

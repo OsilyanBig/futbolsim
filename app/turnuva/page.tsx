@@ -1,6 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useEffect,useRef,useState } from "react";
-import Image from "next/image";
+import { MatchEngine } from "@/lib/sim/engine";
+import { drawBroadcast } from "@/lib/sim/cup";
+import { W,H } from "@/lib/sim/constants";
 import { drawRoster,organizations } from "@/lib/catalogIds";
 import { loadImageFromUrl } from "@/lib/logo";
 import { SoundEngine } from "@/lib/audio/soundEngine";
@@ -10,12 +13,13 @@ import { loadWatermark } from "@/lib/sim/watermark";
 import { runCup } from "@/lib/sim/runCup";
 import { themes } from "@/lib/sim/themes";
 import { Competition,standings } from "@/lib/sim/fixtures";
-import { useAccess,studio,startSession,finishSession,exportSession,StudioError } from "@/lib/sim/studioClient";
+import { useAccess,studio,useStartSession,finishSession,exportSession,StudioError } from "@/lib/sim/studioClient";
 import StudioNotice from "@/components/StudioNotice";
 
 const button="rounded-xl border border-emerald-400/40 px-4 py-3 font-semibold disabled:opacity-40";
 export default function Tournament(){
   const {access,error:accessError,setAccess}=useAccess();
+  const startSession=useStartSession();
   const [leagueId,setLeague]=useState("super-lig"),[themeId,setTheme]=useState("classic");
   const org=organizations.find(o=>o.id===leagueId)!;
   const [roster,setRoster]=useState<string[]>(()=>organizations[0].teamIds.slice(0,organizations[0].slots));
@@ -24,8 +28,33 @@ export default function Tournament(){
   const [file,setFile]=useState<{video:SeasonVideo;session:string;name:string;summary:Record<string,unknown>}|null>(null);
   const canvas=useRef<HTMLCanvasElement>(null),active=useRef<AbortController|null>(null);
   const sound=useRef<SoundEngine|null>(null);
-  const model=new Competition(org.format,org.slots);
+  const model={total:org.format==="league"?org.slots*(org.slots-1):org.format==="groups"?31:org.slots-1};
   const busy=["prepare","play","save"].includes(state);
+  const cost=access?.guest?"Hesap gerekli":access?.unlimited?"Sınırsız":`${access?.tournamentCost??15} kredi`;
+  useEffect(()=>{
+    if(state!=="idle" || !canvas.current)return;
+    let disposed=false;
+    const target=canvas.current;
+    async function preview(){
+      const cup=new Competition(org.format,roster.length);
+      const first=cup.games[0];
+      const teams=roster.map(id=>{
+        const team=org.teams.find(t=>t.id===id)!;
+        return {...team,logo:null as HTMLImageElement|null};
+      });
+      const load=(path:string)=>loadImageFromUrl(new URL(path,location.origin).href);
+      const [logo,left,right]=await Promise.all([load(org.logo),load(org.teams.find(t=>t.id===roster[first.home])!.logo),load(org.teams.find(t=>t.id===roster[first.away])!.logo)]);
+      if(disposed)return;
+      teams[first.home].logo=left;teams[first.away].logo=right;
+      const pitch=document.createElement("canvas");pitch.width=W;pitch.height=H;
+      const engine=new MatchEngine(pitch,new SoundEngine(),{title:org.name,caption:"",teams:[teams[first.home],teams[first.away]],themeId,
+        simulationSpeed:5,extraTime:false,goldenGoal:false,goalSpeed:1});
+      drawBroadcast(target.getContext("2d")!,org,logo,cup,teams,pitch,undefined,0,standings(cup.groups[first.group??0]??cup.ids,[]));
+      engine.destroy();
+    }
+    void preview().catch(()=>{if(!disposed)say("Ön izleme yüklenemedi.");});
+    return()=>{disposed=true;};
+  },[org,roster,themeId,state]);
   function error(e:unknown){say(e instanceof Error?e.message:"İşlem tamamlanamadı.");if(e instanceof StudioError && [401,402,403,429].includes(e.status))setNotice(e.status);}
   function select(id:string){
     const next=organizations.find(o=>o.id===id)!;
@@ -91,21 +120,19 @@ export default function Tournament(){
     <header><p className="text-xs font-bold tracking-widest text-emerald-400">YATAY YAYIN · 1920 × 1080</p><h1 className="mt-2 text-4xl font-black">Turnuva stüdyosu</h1></header>
     <div className="relative overflow-hidden rounded-2xl bg-slate-900 text-white">
       <canvas ref={canvas} width={1920} height={1080} className="block aspect-video w-full" aria-label="Turnuva yayını"/>
-      {(state==="idle" || state==="prepare") && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-linear-to-br from-emerald-950 via-slate-900 to-slate-950">
-        <Image unoptimized width={96} height={96} src={org.logo} alt="" className="h-16 w-16 object-contain sm:h-24 sm:w-24"/>
-        <strong className="text-xl sm:text-4xl">{org.name}</strong><span>{org.slots} takım · {model.total} maç · 5×</span></div>}
+      {state==="prepare" && <span className="absolute bottom-5 left-5 rounded-lg bg-black/80 px-3 py-2">Yayın hazırlanıyor…</span>}
     </div>
     <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
       <label>Organizasyon<select className="block w-full rounded-xl bg-slate-900 p-3 text-white" value={leagueId} onChange={e=>select(e.target.value)}>{organizations.map(o=><option key={o.id} value={o.id} disabled={!access?.leagues.includes(o.id)}>{access?.leagues.includes(o.id)?"":"Kilitli · "}{o.name}</option>)}</select></label>
       <label>Saha teması<select className="block w-full rounded-xl bg-slate-900 p-3 text-white" value={themeId} onChange={e=>setTheme(e.target.value)}>{Object.entries(themes).map(([id,t])=><option key={id} value={id} disabled={!access?.themes.includes(id)}>{access?.themes.includes(id)?"":"Kilitli · "}{t.name}</option>)}</select></label>
       <div><strong>{format}</strong><p className="text-sm">Özel simülasyon formatı · {org.format==="knockout"?"Eşitlikte penaltı serisi.":"Sıralama puan, averaj, atılan gol ve kura sırasına göre belirlenir."}</p>
       {org.group==="Millî takımlar" && <p className="text-sm">Katılımcılar ortak millî takım havuzundan seçilir.</p>}</div>
-      <div className="flex items-center gap-4"><button className={button} onClick={()=>select(leagueId)}>Yeni kura çek</button><a href="/store" className="text-sm underline">Lig paketleri</a></div>
+      <div className="flex items-center gap-4"><button className={button} onClick={()=>select(leagueId)}>Yeni kura çek</button><Link href="/store" className="text-sm underline">Lig paketleri</Link></div>
     </fieldset>
     <details><summary>Kura ve katılımcılar ({roster.length})</summary><p className="mt-2">{roster.map(id=>org.teams.find(t=>t.id===id)?.name).join(" · ")}</p></details>
     <p role="status">{message||accessError}</p>
-    <div className="flex flex-wrap gap-3"><button disabled={busy||!access} className={button+" bg-emerald-400 text-slate-950"} onClick={()=>start(true)}>Simüle et ve kaydet · {access?.unlimited?"Sınırsız":"15 kredi"}</button>
-      <button disabled={busy||!access} className={button} onClick={()=>start(false)}>Kayıtsız simüle et · {access?.unlimited?"Sınırsız":"15 kredi"}</button>
+    <div className="flex flex-wrap gap-3"><button disabled={busy||!access} className={button+" bg-emerald-400 text-slate-950"} onClick={()=>start(true)}>Simüle et ve kaydet · {cost}</button>
+      <button disabled={busy||!access} className={button} onClick={()=>start(false)}>Kayıtsız simüle et · {cost}</button>
       {busy && <button disabled={state==="save"} className={button} onClick={()=>active.current?.abort()}>İptal et</button>}
       {file && <button disabled={busy} className={button} onClick={download}>Videoyu indir · {access?.remainingDownloads??"∞"} hak</button>}
     </div>

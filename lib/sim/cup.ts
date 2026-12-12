@@ -1,7 +1,7 @@
 import { drawBadge } from "./renderer";
 import type { Team } from "./types";
 import type { EngineStatus } from "./engine";
-import { Competition, standings, type Game } from "./fixtures";
+import { Competition, type standings, type Game } from "./fixtures";
 import type { Organization } from "../catalogIds";
 export function shootout(): [number, number][] {
   let a = 0, b = 0;
@@ -18,7 +18,7 @@ export function shootout(): [number, number][] {
 }
 
 export function drawBroadcast(ctx:CanvasRenderingContext2D,org:Organization,logo:HTMLImageElement,cup:Competition,
-  teams:Team[],pitch:HTMLCanvasElement,status:EngineStatus|undefined,elapsed:number,penalties?:[number,number]) {
+  teams:Team[],pitch:HTMLCanvasElement,status:EngineStatus|undefined,elapsed:number,table:ReturnType<typeof standings>,penalties?:[number,number]) {
   ctx.save(); ctx.scale(1.5,1.5);
   const gold="#84f1c2",dim="#a4b9bd",white="#f4fbf9";
   const final=cup.champion!==undefined,m=cup.games[Math.min(cup.completed,cup.total-1)];
@@ -49,10 +49,9 @@ export function drawBroadcast(ctx:CanvasRenderingContext2D,org:Organization,logo
   }
   ctx.textAlign="left";
   if(cup.format==="league" || (!m.knockout && cup.format==="groups")){
-    const ids=m.group===undefined?cup.ids:cup.groups[m.group];
     label(m.group===undefined?"PUAN DURUMU":m.round.split(" · ")[0].toLocaleUpperCase("tr")+" · SIRALAMA",827,112,19,gold);
     label("O      AV       P",1093,112,15,dim);
-    standings(ids,cup.games).slice(0,8).forEach((row,i)=>{
+    table.slice(0,8).forEach((row,i)=>{
       const y=147+i*33;label(String(i+1),827,y,16,dim);drawBadge(ctx,teams[row.id],865,y-6,12);
       label(teams[row.id].name,888,y,16,white,191);label(String(row.played),1099,y,16);label(String(row.gd),1143,y,16);label(String(row.points),1204,y,16,gold);
     });

@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {sameOrigin} from "@/lib/sameOrigin";
 import {serverClient} from "@/lib/supabase/server";
 import {organizations} from "@/lib/catalogIds";
 
@@ -18,13 +19,13 @@ export async function GET(req:Request){
   const {data}=await db.from("fs_sessions").select("league,theme,team_ids").eq("id",replay).eq("user_id",user.id).maybeSingle();
   return data?Response.json({leagueId:data.league,themeId:data.theme,teamIds:data.team_ids}):fail("Maç bulunamadı.",404);
  }
- if(!user)return Response.json({guest:true,isAdmin:false,unlimited:false,remainingDownloads:0,leagues:["super-lig"],themes:["classic"]});
+ if(!user)return Response.json({guest:true,matchCost:0,tournamentCost:0,isAdmin:false,unlimited:false,remainingDownloads:0,leagues:["super-lig"],themes:["classic"]});
  const {data,error}=await db.rpc("fs_account");
  if(error)return fail("Hesap bilgileri alınamadı.",403);
- return Response.json({guest:data.is_guest,isAdmin:data.is_admin,unlimited:data.unlimited,remainingDownloads:data.downloads,leagues:data.leagues,themes:data.themes,credits:data.credits});
+ return Response.json({guest:data.is_guest,matchCost:data.match_cost,tournamentCost:data.tournament_cost,isAdmin:data.is_admin,unlimited:data.unlimited,remainingDownloads:data.downloads,leagues:data.leagues,themes:data.themes,credits:data.credits});
 }
 export async function POST(req:Request){
- if(req.headers.get("origin")!==new URL(req.url).origin)return fail("Geçersiz kaynak.",403);
+ if(!sameOrigin(req))return fail("Geçersiz kaynak.",403);
  const raw=await req.text();if(raw.length>2000000)return fail("Sonuç çok büyük.",413);
  let body;try{body=input.parse(JSON.parse(raw));}catch{return fail("Geçersiz istek.",400);}
  const db=await serverClient();let user=(await db.auth.getUser()).data.user;

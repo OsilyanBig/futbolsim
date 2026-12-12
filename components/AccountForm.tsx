@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useState} from "react";
 import {browserClient} from "@/lib/supabase/client";
 
@@ -38,5 +39,5 @@ export default function AccountForm({mode}:{mode:keyof typeof titles}) {
  {mode!=="forgot-password"&&<label>Şifre<input className="block w-full rounded-lg border p-3" name="password" type="password" minLength={mode==="login"?1:8} autoComplete={mode==="login"?"current-password":"new-password"} required/></label>}
  <button disabled={busy} className="rounded-lg bg-emerald-400 p-3 font-bold text-black">{titles[mode]}</button></form>
  {(mode==="login"||mode==="register")&&<form action={submit}><button disabled={busy} name="provider" value="google" className="mt-4 w-full rounded-lg border p-3">Google ile devam et</button></form>}
- <p role="status" className="mt-3">{status}</p><nav className="mt-6 flex flex-wrap gap-4 text-sm"><a href="/login">Giriş</a><a href="/register">Kayıt</a><a href="/forgot-password">Şifremi unuttum</a></nav></main>;
+ <p role="status" className="mt-3">{status}</p><nav className="mt-6 flex flex-wrap gap-4 text-sm"><Link href="/login">Giriş</Link><Link href="/register">Kayıt</Link><Link href="/forgot-password">Şifremi unuttum</Link></nav></main>;
 }

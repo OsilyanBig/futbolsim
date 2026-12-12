@@ -2,7 +2,7 @@ import { SoundEngine } from "../audio/soundEngine";
 import { MatchEngine,type EngineStatus } from "./engine";
 import { H,W } from "./constants";
 import { drawBroadcast,shootout } from "./cup";
-import { Competition } from "./fixtures";
+import { Competition,standings } from "./fixtures";
 import type { Team,MatchResult } from "./types";
 import { drawWatermark } from "./watermark";
 import type { Organization } from "../catalogIds";
@@ -17,8 +17,18 @@ export async function runCup({canvas,sound,org,teams,logo,themeId,mark,signal,on
   const cup=new Competition(org.format,teams.length);
   const start=performance.now();
   let engine:MatchEngine|undefined,status:EngineStatus|undefined,penalties:[number,number]|undefined;
+  let tableKey="",table:ReturnType<typeof standings>=[];
   const draw=(now:number)=>{
-    drawBroadcast(ctx,org,logo,cup,teams,pitch,status,(now-start)/1000,penalties);
+    const current=cup.games[Math.min(cup.completed,cup.total-1)];
+    const key=cup.completed+"|"+(status?.score.join("-")??"");
+    if(!current.knockout && key!==tableKey) {
+      tableKey=key;
+      const ids=current.group===undefined?cup.ids:cup.groups[current.group];
+      const games=cup.games.slice(0,cup.completed);
+      if(cup.champion===undefined && status)games.push({...current,score:status.score});
+      table=standings(ids,games);
+    }
+    drawBroadcast(ctx,org,logo,cup,teams,pitch,status,(now-start)/1000,table,penalties);
     if(mark)drawWatermark(ctx,mark);
   };
   function playUntil(done:(seconds:number)=>boolean) {
