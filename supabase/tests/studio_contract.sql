@@ -1,0 +1,70 @@
+-- Run in a disposable transaction as postgres. Actors are synthetic and rolled back.
+begin;
+create function pg_temp.check_ok(test boolean, label text) returns void language plpgsql as $$
+begin if test is distinct from true then raise exception 'Assertion failed: %',label;end if;end $$;
+create function pg_temp.expect_denied(query text) returns void language plpgsql as $$
+begin begin execute query;exception when others then return;end;raise exception 'Unexpected allowed operation: %',query;end $$;
+create function pg_temp.actor(uid uuid) returns void language sql as $$
+select set_config('request.jwt.claim.sub',uid::text,true) $$;
+do $test$
+declare uid uuid:=gen_random_uuid(); sponsor uuid:=gen_random_uuid();admin_id uuid:=gen_random_uuid();guest uuid:=gen_random_uuid();req uuid:=gen_random_uuid(); sid uuid; cup uuid; ord uuid:=gen_random_uuid();a jsonb;r jsonb;roster text[];uefa text[];i int;before_n int;
+begin
+ select teams into roster from fs_private.team_groups where name='Süper Lig';
+ select teams into uefa from fs_private.team_groups where name='Şampiyonlar Ligi';
+ insert into auth.users(id,email,email_confirmed_at,is_anonymous) select u,u::text||'@example.invalid',now(),u=guest from unnest(array[uid,sponsor,admin_id,guest])u;
+ update public.fs_profiles set is_admin=true where user_id=admin_id;
+ perform pg_temp.actor(uid);
+ a:=public.fs_account();perform pg_temp.check_ok((a->>'credits')::int=30 and (a->>'downloads')::int=4 and (a->>'watermark')::bool,'Free initial');
+ perform pg_temp.expect_denied(format('select public.fs_admin_users(%L,0)',''));
+ perform pg_temp.expect_denied(format('select public.fs_admin_grant(%L,%L,%L,%L)',uid,'pro',ord,'denied'));
+ perform pg_temp.expect_denied(format('select public.fs_start(%L,%L,%L,%L,%L)',req,'match','champions-league','classic',uefa[1:2]));
+ perform pg_temp.expect_denied(format('select public.fs_start(%L,%L,%L,%L,%L)',req,'match','super-lig','neon',roster[1:2]));
+ perform pg_temp.expect_denied(format('select public.fs_start(%L,%L,%L,%L,%L)',req,'match','super-lig','classic',uefa[1:2]));
+ perform public.fs_referral((select referral_code from public.fs_profiles where user_id=sponsor));
+ r:=public.fs_start(req,'match','super-lig','classic',roster[1:2]);sid:=(r->>'id')::uuid;
+ perform pg_temp.check_ok((r->>'cost')::int=1 and public.fs_account()->>'credits'='29','match costs 1');
+ perform pg_temp.check_ok(public.fs_start(req,'match','super-lig','classic',roster[1:2])->>'id'=sid::text and public.fs_account()->>'credits'='29','start idempotent');
+ perform pg_temp.expect_denied(format('select public.fs_export(%L)',sid));
+ perform pg_temp.check_ok((public.fs_account()->>'downloads')::int=4,'failed recording no cost');
+ update public.fs_sessions set created_at=now()-interval '70 seconds' where id=sid;
+ perform public.fs_finish(sid,'{"score":[2,1]}');perform public.fs_finish(sid,'{}');
+ perform pg_temp.check_ok((select min(referral_credits)=10 and max(referral_credits)=10 from public.fs_profiles where user_id in(uid,sponsor)),'referral once to both');
+ perform public.fs_export(sid);perform public.fs_export(sid);
+ perform pg_temp.check_ok(public.fs_account()->>'downloads'='3','export once');
+ r:=public.fs_start(gen_random_uuid(),'tournament','super-lig','classic',roster);cup:=(r->>'id')::uuid;
+ perform pg_temp.check_ok((r->>'cost')::int=15 and public.fs_account()->>'credits'='24','tournament once');
+ perform pg_temp.actor(admin_id);
+ perform public.fs_admin_refund(cup,'Verified recorder initialization error');perform public.fs_admin_refund(cup,'Confirmed duplicate retry');
+ perform pg_temp.check_ok((select count(*)=1 from public.fs_ledger where operation=cup and reason='technical_refund'),'refund once');
+ perform public.fs_admin_grant(uid,'credits-100',ord,'Test manual credit grant');perform public.fs_admin_grant(uid,'credits-100',ord,'Test manual credit grant');
+ perform public.fs_admin_grant(uid,'watermark',gen_random_uuid(),'Test permanent watermark');
+ perform public.fs_admin_grant(uid,'league-champions',gen_random_uuid(),'Test permanent league');
+ perform public.fs_admin_grant(uid,'theme-neon',gen_random_uuid(),'Test permanent theme');
+ perform pg_temp.actor(uid);a:=public.fs_account();
+ perform pg_temp.check_ok((a->>'purchased_credits')::int=100 and not(a->>'watermark')::bool and (a->>'downloads')::int=3,'manual grant and watermark');
+ perform pg_temp.check_ok((a->'leagues')?'champions-league' and (a->'themes')?'neon','permanent packages');
+ perform public.fs_start(gen_random_uuid(),'match','champions-league','neon',uefa[1:2]);
+ perform public.fs_start(gen_random_uuid(),'tournament','champions-league','neon',uefa[1:16]);
+ update public.fs_profiles set weekly=current_date-14,today=current_date-1 where user_id=uid;
+ a:=public.fs_account();perform pg_temp.check_ok(a->>'weekly_credits'='30' and a->>'purchased_credits'='100' and a->>'referral_credits'='10' and a->>'downloads'='4','week reset keeps permanent credits');
+ perform pg_temp.actor(admin_id);perform public.fs_admin_grant(uid,'daily-video',gen_random_uuid(),'Test daily pack');
+ perform pg_temp.actor(uid);perform pg_temp.check_ok(public.fs_account()->>'downloads'='1','daily overrides Free');
+ sid:=(public.fs_start(gen_random_uuid(),'match','super-lig','classic',roster[1:2])->>'id')::uuid;perform public.fs_finish(sid,'{}');perform public.fs_export(sid);
+ sid:=(public.fs_start(gen_random_uuid(),'match','super-lig','classic',roster[1:2])->>'id')::uuid;perform public.fs_finish(sid,'{}');perform pg_temp.expect_denied(format('select public.fs_export(%L)',sid));
+ perform pg_temp.actor(admin_id);perform public.fs_admin_grant(sponsor,'plus',gen_random_uuid(),'Test Plus');
+ perform pg_temp.actor(sponsor);a:=public.fs_account();perform pg_temp.check_ok(a->>'weekly_credits'='300' and a->>'downloads'='14' and not(a->>'watermark')::bool,'Plus caps');
+ perform pg_temp.actor(admin_id);perform public.fs_admin_grant(sponsor,'pro',gen_random_uuid(),'Test Pro');
+ perform pg_temp.actor(sponsor);r:=public.fs_start(gen_random_uuid(),'match','super-lig','royal',roster[1:2]);
+ perform pg_temp.check_ok(r->>'cost'='0' and r->>'watermark'='false' and (public.fs_account()->>'unlimited')::bool,'Pro');
+ perform pg_temp.actor(admin_id);perform public.fs_admin_grant(uid,'plus',gen_random_uuid(),'Test expiry');
+ update public.fs_profiles set expires_at=now()-interval '1 second' where user_id=uid;
+ perform pg_temp.actor(uid);a:=public.fs_account();perform pg_temp.check_ok(a->>'plan'='free' and (a->'leagues')?'champions-league' and (a->>'purchased_credits')::int=100,'expired plan preserves purchases');
+ perform pg_temp.actor(guest);r:=public.fs_start(gen_random_uuid(),'match','super-lig','classic',roster[1:2]);sid:=(r->>'id')::uuid;perform public.fs_finish(sid,'{}');
+ perform pg_temp.expect_denied(format('select public.fs_start(%L,%L,%L,%L,%L)',gen_random_uuid(),'match','super-lig','classic',roster[1:2]));
+ perform pg_temp.expect_denied(format('select public.fs_export(%L)',sid));
+ perform pg_temp.actor(uid);perform pg_temp.expect_denied(format('select public.fs_export(%L)',sid));
+ perform pg_temp.check_ok(not has_table_privilege('authenticated','public.fs_profiles','UPDATE') and not has_table_privilege('authenticated','public.fs_orders','INSERT') and not has_function_privilege('authenticated','fs_private.grant_product(uuid,text,uuid,timestamptz)','EXECUTE'),'privilege separation');
+ perform pg_temp.check_ok(not has_function_privilege('anon','public.fs_start(uuid,text,text,text,text[])','EXECUTE'),'unauthenticated RPC restricted');
+ perform pg_temp.actor(admin_id);a:=public.fs_admin_report(now()-interval '1 day',now()+interval '1 minute');perform pg_temp.check_ok(a->>'revenue_kurus'='0','manual grants excluded from revenue');
+end $test$;
+rollback;
